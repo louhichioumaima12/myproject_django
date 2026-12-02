@@ -1,54 +1,103 @@
+
 from django.db import models
-from django.conf import settings
-from AccountApp.models import Doctor,Patient
-from django.core.exceptions import ValidationError 
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.utils import timezone
+
+from AccountApp.models import Doctor, Patient
 
 
 class Appointment(models.Model):
-   reason =models.TextField()
-   prescription =models.FileField(
-        blank=True,
-        upload_to='prescriptions/'
-   )
-class Status(models.TextChoices):
+
+    # Les choix du statut
+    class Status(models.TextChoices):
         PENDING = 'PENDING', 'En attente'
         CONFIRMED = 'CONFIRMED', 'Confirmé'
         CANCELLED = 'CANCELLED', 'Annulé'
-status = models.CharField(
+
+    # Description du rendez-vous
+    reason = models.TextField()
+
+    # Ordonnance facultative au format PDF
+    prescription = models.FileField(
+        blank=True,
+        upload_to='prescriptions/',
+        validators=[
+            FileExtensionValidator(
+                allowed_extensions=['pdf']
+            )
+        ]
+    )
+
+    # Statut
+    status = models.CharField(
         max_length=10,
         choices=Status.choices,
         default=Status.PENDING
     )
 
-   
-
-duration_minutes = models.PositiveIntegerField(default=30)
-appointment_date = models.DateTimeField()
-created_at = models.DateTimeField(auto_now_add=True)
-updated_at = models.DateTimeField(auto_now=True)
-appointment_data = models.DateTimeField();
-doctor = models.ForeignKey(Doctor,on_delete=models.CASCADE,related_name='appointments')
-patient =models.ForeignKey(Patient,on_delete=models.CASCADE,related_name='appointments')
-def clean(self):
-     modified_date = self._state.adding or (
-        Appointment.objects.filter(
-            pk=self.pk,
-            appointment_date=self.appointment_date
-        ).exists()
+    # Durée
+    duration_minutes = models.PositiveIntegerField(
+        default=30
     )
-     if self.appointment_date <= timezone.now():
-          raise ValidationError ("la date du rdv doit etre supperieur a la date d'aujourd'huit ")
-class Meta:
-    ordering = ["-appointment_date"]
 
-    constraints = [
-        models.UniqueConstraint(
-            fields=["doctor", "appointment_date"],
-            name="unique_doctor_date",
-            violation_error_message="Ce docteur possède déjà un rendez-vous à cette date."
-        )
-    ]
+    # Date du rendez-vous
+    appointment_date = models.DateTimeField()
+
+    # Dates automatiques
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    # Relation avec Doctor
+    doctor = models.ForeignKey(
+        Doctor,
+        on_delete=models.CASCADE,
+        related_name='appointments'
+    )
+
+    # Relation avec Patient
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name='appointments'
+    )
+
+    # Validation de la date
+    def clean(self):
+        super().clean()
+
+        if not self.appointment_date:
+            return
+
+        date_modified = self._state.adding
+
+        if not self._state.adding:
+            old_appointment = Appointment.objects.get(pk=self.pk)
+
+            date_modified = (
+                old_appointment.appointment_date
+                != self.appointment_date
+            )
+
+        if date_modified and self.appointment_date <= timezone.now():
+            raise ValidationError({
+                'appointment_date':
+                "La date du rendez-vous doit être supérieure à la date actuelle."
+            })
+
+    # Configuration
+    class Meta:
+
+        ordering = ['-appointment_date']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=['doctor', 'appointment_date'],
+                name='unique_doctor_date',
+                violation_error_message=
+                "Ce docteur possède déjà un rendez-vous à cette date."
+            )
+        ]
 
     def __str__(self):
-         return f"le rdv est pour la raison{self.reason} "
+        return f"Rendez-vous : {self.reason}"
