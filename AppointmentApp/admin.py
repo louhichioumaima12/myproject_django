@@ -1,45 +1,36 @@
 
 from django.contrib import admin
-from .models import Appointment
 from django.utils import timezone
 from datetime import timedelta
 
+from .models import Appointment
+
 
 # Filtre personnalisé par date
-class DateAppointmentFilter(admin.SimpleListFilter):
+class DateRangeFilter(admin.SimpleListFilter):
 
     title = "Date du rendez-vous"
     parameter_name = "date_filter"
 
-    # Les choix du filtre
     def lookups(self, request, model_admin):
         return [
-            ('today', 'Today'),
-            ('upcoming', 'Upcoming'),
-            ('week', 'This Week'),
+            ('today', 'Aujourd’hui'),
+            ('week', 'Cette semaine'),
+            ('upcoming', 'À venir'),
         ]
 
-    # Logique du filtrage
     def queryset(self, request, queryset):
-
         today = timezone.localdate()
 
         if self.value() == 'today':
-            return queryset.filter(
-                appointment_date__date=today
-            )
+            return queryset.filter(appointment_date__date=today)
 
         if self.value() == 'upcoming':
-            return queryset.filter(
-                appointment_date__gt=timezone.now()
-            )
+            return queryset.filter(appointment_date__gt=timezone.now())
 
         if self.value() == 'week':
-
             start = today - timedelta(days=today.weekday())
-
             end = start + timedelta(days=6)
-
             return queryset.filter(
                 appointment_date__date__range=(start, end)
             )
@@ -47,74 +38,59 @@ class DateAppointmentFilter(admin.SimpleListFilter):
         return queryset
 
 
-# Action pour confirmer les rendez-vous
-@admin.action(description="Make them confirmed")
+@admin.action(description="Confirmer les rendez-vous sélectionnés")
 def confirmed_appointment(modeladmin, request, queryset):
-
     queryset.update(status='CONFIRMED')
 
 
-# Administration Appointment
-@admin.register(Appointment)
-class appointmentAdminPers(admin.ModelAdmin):
+@admin.action(description="Annuler les rendez-vous sélectionnés")
+def cancelled_appointment(modeladmin, request, queryset):
+    queryset.update(status='CANCELLED')
 
-    actions = [confirmed_appointment]
+
+class AppointmentInline(admin.StackedInline):
+    model = Appointment
+    extra = 1
+    fields = (
+        'doctor',
+        'appointment_date',
+        'duration_minutes',
+        'status',
+        'reason',
+        'prescription',
+    )
+    readonly_fields = ('created_at', 'updated_at')
+
+
+@admin.register(Appointment)
+class AppointmentAdmin(admin.ModelAdmin):
+    actions = [confirmed_appointment, cancelled_appointment]
 
     list_display = (
-        "reason",
-        "status",
-        "duration_minutes",
         "appointment_date",
+        "doctor",
+        "patient",
+        "duration_minutes",
+        "status",
     )
-
-    # Filtres personnalisés et classiques
     list_filter = (
         "status",
-        DateAppointmentFilter,
+        "doctor",
+        DateRangeFilter,
     )
-
-    list_editable = ("status",)
-
     search_fields = (
-        "reason",
-        "status",
+        "patient__last_name",
+        "patient__national_id",
+        "doctor__last_name",
+        "doctor__license_number",
     )
-
     ordering = ("-appointment_date",)
-
     fieldsets = (
-
-        ("Description", {
-            "fields": (
-                "reason",
-                "status",
-                "prescription",
-            )
-        }),
-
-        ("Date + Duration", {
-            "fields": (
-                "appointment_date",
-                "duration_minutes",
-            )
-        }),
-
-        ("Patients / Doctors", {
-            "fields": (
-                "doctor",
-                "patient",
-            )
-        }),
-
+        ("Participants", {"fields": ("doctor", "patient")}),
         ("Planification", {
-            "fields": (
-                "created_at",
-                "updated_at",
-            )
+            "fields": ("appointment_date", "duration_minutes", "status")
         }),
+        ("Dossier", {"fields": ("reason", "prescription")}),
+        ("Suivi", {"fields": ("created_at", "updated_at")}),
     )
-
-    readonly_fields = (
-        "created_at",
-        "updated_at",
-    )
+    readonly_fields = ("created_at", "updated_at")

@@ -100,4 +100,10 @@ class Appointment(models.Model):
         ]
 
     def __str__(self):
-        return f"Rendez-vous : {self.reason}"
+        appointment_date = self.appointment_date
+        if timezone.is_aware(appointment_date):
+            appointment_date = timezone.localtime(appointment_date)
+        return (
+            f"{self.patient} avec {self.doctor} "
+            f"le {appointment_date.strftime('%d/%m/%Y %H:%M')}"
+        )

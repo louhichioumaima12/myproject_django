@@ -1,0 +1,14 @@
+<h1>Détail du rendez-vous {{ rdv.id }}</h1>
+
+<p>Patient : {{ rdv.patient }}</p>
+<p>Médecin : {{ rdv.doctor }}</p>
+<p>Date : {{ rdv.appointment_date|date:"d/m/Y H:i" }}</p>
+<p>Durée : {{ rdv.duration_minutes }} minutes</p>
+<p>Statut : {{ rdv.get_status_display }}</p>
+<p>Motif : {{ rdv.reason }}</p>
+
+{% if rdv.prescription %}
+    <p><a href="{{ rdv.prescription.url }}">Télécharger l'ordonnance</a></p>
+{% else %}
+    <p>Aucune ordonnance</p>
+{% endif %}

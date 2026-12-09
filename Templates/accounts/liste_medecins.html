@@ -1,0 +1,30 @@
+<h1>Liste des médecins</h1>
+
+<table border="1">
+    <thead>
+        <tr>
+            <th>Nom</th>
+            <th>Prénom</th>
+            <th>Spécialités</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for medecin in medecins %}
+        <tr>
+            <td>{{ medecin.last_name }}</td>
+            <td>{{ medecin.first_name }}</td>
+            <td>
+                {% for specialty in medecin.specialties.all %}
+                    {{ specialty.name }}{% if not forloop.last %}, {% endif %}
+                {% empty %}
+                    Aucune spécialité
+                {% endfor %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="3">Aucun médecin trouvé.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
